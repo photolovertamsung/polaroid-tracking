@@ -41,22 +41,8 @@
   .info-row { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--label2); padding: 2px 0; }
   .info-row strong { color: var(--label); font-weight: 600; }
 
-  .sync-bar { font-size: 12px; color: var(--label4); display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
-  .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--label4); }
-  .sync-dot.ok { background: var(--green); }
-  .sync-dot.err { background: var(--red); }
-
-  .search-card { background: var(--surface); border-radius: var(--r); padding: 14px; margin-bottom: 12px; }
-  .search-label { font-size: 13px; font-weight: 600; color: var(--label); margin-bottom: 10px; }
-  .ios-input { width: 100%; padding: 11px 14px; border: none; border-radius: var(--rsm); font-size: 15px; background: var(--fill); color: var(--label); outline: none; margin-bottom: 8px; font-family: -apple-system, 'Sarabun', sans-serif; }
-  .ios-input::placeholder { color: var(--label4); }
-  .ios-input:focus { background: rgba(0,122,255,0.08); }
-  .input-row { display: flex; gap: 8px; }
-  .ios-input-sm { flex: 1; padding: 11px 14px; border: none; border-radius: var(--rsm); font-size: 15px; background: var(--fill); color: var(--label); outline: none; font-family: -apple-system, 'Sarabun', sans-serif; }
-  .ios-input-sm::placeholder { color: var(--label4); }
-  .ios-btn { padding: 11px 18px; background: var(--label); color: white; border: none; border-radius: var(--rsm); font-size: 15px; font-weight: 600; cursor: pointer; }
-  .hint { font-size: 12px; color: var(--label4); margin-top: 6px; }
-  .err-msg { font-size: 13px; color: var(--red); margin-top: 8px; display: none; }
+  .notice-card { background: var(--surface); border-radius: var(--r); padding: 16px 14px; margin-bottom: 12px; text-align: center; font-size: 14px; color: var(--label2); line-height: 1.7; }
+  .notice-card a { color: var(--blue); text-decoration: none; font-weight: 600; }
 
   .result-card { background: var(--surface); border-radius: var(--r); padding: 14px; margin-bottom: 10px; animation: fadeIn 0.2s ease; display: none; }
   .result-card.show { display: block; }
@@ -103,6 +89,9 @@
   .copy-btn { padding: 5px 12px; border: none; border-radius: 6px; background: var(--label); color: white; font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
 
   .product-img { width: 100%; border-radius: 10px; margin-top: 10px; max-height: 240px; object-fit: cover; display: block; cursor: zoom-in; color: transparent; }
+  .photo-item { margin-top: 10px; }
+  .save-btn { width: 100%; margin-top: 8px; padding: 12px; border: none; border-radius: var(--rsm); background: var(--label); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; font-family: -apple-system, 'Sarabun', sans-serif; }
+  .save-btn:disabled { opacity: 0.5; }
   .img-note { font-size: 11px; color: var(--red); margin-top: 6px; text-align: center; font-weight: 500; }
   .lightbox { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); z-index: 99999; align-items: center; justify-content: center; padding: 20px; cursor: pointer; }
   .lightbox.show { display: flex; }
@@ -192,27 +181,8 @@
     </div>
   </div>
 
-  <div class="sync-bar">
-    <div class="sync-dot" id="syncDot"></div>
-    <span id="syncStatus">กำลังโหลดข้อมูล...</span>
-  </div>
-
-  <div class="search-card">
-    <p class="search-label">ค้นหาสถานะงานของคุณ</p>
-    <div style="display:flex;align-items:center;background:var(--fill);border-radius:var(--rsm);margin-bottom:8px;overflow:hidden;">
-      <span style="padding:11px 0 11px 14px;font-size:15px;font-weight:700;color:var(--label);flex-shrink:0;letter-spacing:0.5px;font-family:'IBM Plex Mono',monospace;">PT-</span>
-      <input id="inCode" placeholder="47823" inputmode="numeric" pattern="[0-9]*"
-        style="flex:1;padding:11px 8px 11px 2px;border:none;font-size:15px;background:transparent;color:var(--label);outline:none;font-family:-apple-system,'Sarabun',sans-serif;"
-        oninput="this.value=this.value.replace(/\D/g,'')"
-        onkeydown="if(event.key==='Enter')doSearch()"/>
-    </div>
-    <div class="input-row">
-      <input class="ios-input-sm" id="inPhone" placeholder="เบอร์โทร เช่น 0968399775" type="tel" onkeydown="if(event.key==='Enter')doSearch()"/>
-      <button class="ios-btn" onclick="doSearch()">ค้นหา</button>
-    </div>
-    <p class="hint">ต้องกรอกทั้งรหัสออเดอร์และเบอร์โทรค่ะ</p>
-    <p class="err-msg" id="errMsg">⚠️ ไม่พบข้อมูล กรุณาตรวจสอบรหัสออเดอร์และเบอร์โทรอีกครั้งค่ะ</p>
-  </div>
+  <!-- ข้อความตอนโหลด / ไม่พบออเดอร์ (ซ่อนเมื่อแสดงสถานะงานแล้ว) -->
+  <div class="notice-card" id="notice">กำลังโหลดข้อมูล...</div>
 
   <div class="result-card" id="result">
     <div class="card-name" id="rName"></div>
@@ -282,6 +252,13 @@ const STEPS = [
 
 let DB = [];
 
+const LINE_LINK = '<a href="https://line.me/ti/p/~@polaroidtamsung" target="_blank">ทักไลน์ร้าน</a>';
+function showNotice(html) {
+  const el = document.getElementById("notice");
+  el.innerHTML = html;
+  el.style.display = html ? "" : "none";
+}
+
 function splitCSV(line) {
   const r = []; let c = "", q = false;
   for (let i = 0; i < line.length; i++) {
@@ -346,53 +323,31 @@ function mapRow(r) {
 }
 
 async function loadSheet() {
+  // หน้านี้เปิดจากลิงก์ ?code=PT-XXXXX เท่านั้น
+  const codeParam = (new URLSearchParams(window.location.search).get("code") || "").trim();
+  if (!codeParam) {
+    showNotice("เปิดดูสถานะงานได้จากลิงก์ที่ร้านส่งให้นะคะ 🌸<br>หาลิงก์ไม่เจอ " + LINE_LINK + " ได้เลยค่ะ");
+    return;
+  }
   try {
     const res = await fetch(CSV_URL);
     if (!res.ok) throw new Error("HTTP "+res.status);
     DB = parseCSV(await res.text()).map(mapRow).filter(r => r.orderCode||r.name);
-    document.getElementById("syncStatus").textContent = "พร้อมใช้งานแล้วค่ะ";
-    document.getElementById("syncDot").className = "sync-dot ok";
   } catch(e) {
-    document.getElementById("syncStatus").textContent = "โหลดไม่สำเร็จ";
-    document.getElementById("syncDot").className = "sync-dot err";
+    showNotice('โหลดข้อมูลไม่สำเร็จค่ะ <a href="" onclick="location.reload();return false;">ลองใหม่อีกครั้ง</a><br>ถ้ายังไม่ได้ ' + LINE_LINK + " ได้เลยค่ะ");
     return;
   }
-
-  // ?code=PT-XXXXX → โหลดสถานะเลย ไม่ต้องกรอก
-  const params = new URLSearchParams(window.location.search);
-  const codeParam = params.get("code");
-  if (codeParam) {
-    const clean = codeParam.toUpperCase().replace(/^PT-/,"");
-    document.getElementById("inCode").value = clean;
-    const found = DB.find(r => r.orderCode.toUpperCase() === "PT-"+clean);
-    if (found) { showResult(found); return; }
+  const code = "PT-" + codeParam.toUpperCase().replace(/^PT-/,"");
+  const found = DB.find(r => r.orderCode.trim().toUpperCase() === code);
+  if (!found) {
+    showNotice("ไม่พบออเดอร์นี้ค่ะ กรุณาตรวจสอบลิงก์อีกครั้ง<br>หรือ " + LINE_LINK + " ได้เลยค่ะ");
+    return;
   }
-
-  // localStorage → เติมช่องไว้ให้ (ยังต้องกรอกเบอร์เองถ้าเข้าแบบปกติ)
-  try {
-    const savedCode = localStorage.getItem("pt_code");
-    const savedPhone = localStorage.getItem("pt_phone");
-    if (savedCode) document.getElementById("inCode").value = savedCode;
-    if (savedPhone) document.getElementById("inPhone").value = savedPhone;
-  } catch(e) {}
+  await showResult(found);
+  showNotice("");
 }
 
 function toggleFaq(el) { el.parentElement.classList.toggle("open"); }
-
-function normalizePhone(p) { return p.replace(/\D/g,"").replace(/^0+/,""); }
-
-function doSearch() {
-  const codeRaw = document.getElementById("inCode").value.trim();
-  const phone = normalizePhone(document.getElementById("inPhone").value.trim());
-  const errEl = document.getElementById("errMsg");
-  if (!codeRaw || !phone) return;
-  const code = "PT-" + codeRaw;
-  // บันทึกไว้ใน localStorage
-  try { localStorage.setItem("pt_code", codeRaw); localStorage.setItem("pt_phone", document.getElementById("inPhone").value.trim()); } catch(e){}
-  const found = DB.find(r => r.orderCode.toUpperCase() === code.toUpperCase() && normalizePhone(r.phone) === phone);
-  if (found) { errEl.style.display = "none"; showResult(found); }
-  else { document.getElementById("result").classList.remove("show"); errEl.style.display = "block"; }
-}
 
 async function showResult(o) {
   const s = Math.min(Math.max(o.step,1),6);
@@ -491,7 +446,7 @@ async function showResult(o) {
   const photos = await getPhotos(o.orderCode);
   const photoDiv = document.getElementById("rPhotos");
   photoDiv.innerHTML = photos.length
-    ? photos.map(p=>'<img class="product-img" src="'+p+'" alt="รูปสินค้า" loading="lazy" onclick="openLightbox(this.src)">').join("")+'<p class="img-note">📌 รูปนี้สามารถนำไปใช้พรีวิวงาน หรือใช้เชิงพาณิชย์ได้เลยค่ะ 🙏 รูปมีอายุ 7 วันหลังจัดส่ง</p>'
+    ? photos.map((p,i)=>'<div class="photo-item"><img class="product-img" src="'+p+'" alt="รูปสินค้า" loading="lazy" onclick="openLightbox(this.src)"><button class="save-btn" data-url="'+p+'" data-name="'+o.orderCode.trim()+'-'+(i+1)+'" onclick="savePhoto(this)">'+SAVE_LABEL+'</button></div>').join("")+'<p class="img-note">📌 รูปนี้สามารถนำไปใช้พรีวิวงาน หรือใช้เชิงพาณิชย์ได้เลยค่ะ 🙏 รูปมีอายุ 7 วันหลังจัดส่ง</p>'
     : "";
 
   document.getElementById("result").classList.add("show");
@@ -513,6 +468,51 @@ async function getPhotos(orderCode) {
     const urls = (data||[]).filter(f=>f.name).map(f=>SUPABASE_URL+"/storage/v1/object/public/"+BUCKET+"/"+orderCode+"/"+f.name+"?t="+ts);
     photoCache[orderCode]=urls; return urls;
   } catch { photoCache[orderCode]=[]; return []; }
+}
+
+// ===== บันทึกรูป =====
+const SAVE_LABEL = "⬇️ บันทึกรูป";
+const savedFiles = {};
+async function savePhoto(btn) {
+  const url = btn.dataset.url;
+  const ext = (url.split("?")[0].match(/\.([a-z0-9]+)$/i) || [,"jpg"])[1];
+  const filename = btn.dataset.name + "." + ext;
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+
+  // เบราว์เซอร์ใน LINE เซฟไฟล์ตรง ๆ ไม่ได้ → เปิดรูปในเบราว์เซอร์หลักของเครื่อง
+  if (/\bLine\//i.test(ua)) {
+    location.href = url + (isIOS ? "" : "&download=" + encodeURIComponent(filename)) + "&openExternalBrowser=1";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "กำลังโหลดรูป...";
+  let label = SAVE_LABEL;
+  try {
+    if (!savedFiles[url]) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const blob = await res.blob();
+      savedFiles[url] = new File([blob], filename, { type: blob.type || "image/jpeg" });
+    }
+    const file = savedFiles[url];
+    if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
+      // iPhone/iPad: เปิดเมนูแชร์ → เลือก "บันทึกภาพ"
+      await navigator.share({ files: [file] });
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file);
+      a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+  } catch (e) {
+    if (e.name === "NotAllowedError") label = "รูปพร้อมแล้ว แตะอีกครั้งเพื่อบันทึก";
+    else if (e.name !== "AbortError") label = "บันทึกไม่สำเร็จ แตะเพื่อลองใหม่";
+  }
+  btn.disabled = false;
+  btn.textContent = label;
 }
 
 function copyTrack() {
