@@ -90,7 +90,7 @@
 
   .product-img { width: 100%; border-radius: 10px; margin-top: 10px; max-height: 240px; object-fit: cover; display: block; cursor: zoom-in; color: transparent; }
   .photo-item { margin-top: 10px; }
-  .save-btn { width: 100%; margin-top: 8px; padding: 12px; border: none; border-radius: var(--rsm); background: var(--label); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; font-family: -apple-system, 'Sarabun', sans-serif; }
+  .save-btn { width: 100%; margin-top: 8px; padding: 12px; border: none; border-radius: var(--rsm); background: #15853F; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; font-family: -apple-system, 'Sarabun', sans-serif; }
   .save-btn:disabled { opacity: 0.5; }
   .img-note { font-size: 11px; color: var(--red); margin-top: 6px; text-align: center; font-weight: 500; }
   .lightbox { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); z-index: 99999; align-items: center; justify-content: center; padding: 20px; cursor: pointer; }
@@ -471,7 +471,7 @@ async function getPhotos(orderCode) {
 }
 
 // ===== บันทึกรูป =====
-const SAVE_LABEL = "⬇️ บันทึกรูป";
+const SAVE_LABEL = "💾 บันทึกรูป";
 const savedFiles = {};
 async function savePhoto(btn) {
   const url = btn.dataset.url;
