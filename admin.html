@@ -58,6 +58,22 @@
   .progress-bar { height: 4px; background: var(--green-light); border-radius: 2px; }
   .progress-fill { height: 100%; background: var(--green); border-radius: 2px; width: 0; transition: width 0.3s; }
   .empty-state { text-align: center; padding: 32px 16px; color: var(--text-muted); font-size: 14px; }
+  .round-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; }
+  .round-chip { flex-shrink: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); font-family: 'Sarabun', sans-serif; font-size: 13px; color: var(--text); cursor: pointer; }
+  .round-chip.on { background: var(--green); border-color: var(--green); color: white; font-weight: 600; }
+  .round-pick { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+  .round-pick input { min-width: 0; }
+  .order-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; overflow: hidden; }
+  .order-card > summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; }
+  .order-card > summary::-webkit-details-marker { display: none; }
+  .order-card[open] > summary { background: var(--green-light); }
+  .order-body { padding: 0 14px 14px; }
+  .order-body .card-sub { margin-top: 10px; }
+  .daily-order-badge.wait { background: var(--bg); color: var(--text-muted); }
+  .jump-btn { display: block; margin: 10px auto 0; padding: 10px 14px; border: 1px solid var(--green-border); border-radius: var(--radius-sm); background: var(--green-light); color: var(--green-dark); font-family: 'Sarabun', sans-serif; font-size: 13px; cursor: pointer; }
+  .year-chip { display: inline-block; font-size: 11px; font-weight: 600; background: var(--green-light); color: var(--green-dark); padding: 2px 8px; border-radius: 20px; margin-left: 6px; }
+  .year-note { font-size: 12px; line-height: 1.6; color: #B23836; background: #FFF5F5; border-radius: var(--radius-sm); padding: 8px 10px; margin-bottom: 8px; }
+  .year-note:empty { display: none; }
   .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: white; padding: 10px 20px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999; white-space: nowrap; }
   .toast.show { opacity: 1; }
   .autodel-card { background: #FFF5F5; border: 1px solid rgba(226,75,74,0.2); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; }
@@ -145,18 +161,19 @@
     <button class="autodel-btn" style="background:var(--green);" onclick="openDailyCheckModal()">📅 เช็ครายวัน</button>
   </div>
 
-  <p class="section-title">ค้นหาลูกค้า</p>
+  <p class="section-title">รอบจัดส่ง</p>
   <div class="search-card">
+    <div class="round-chips" id="roundChips"></div>
+    <label class="round-pick">
+      <span>เลือกวันเอง</span>
+      <input type="date" class="search-input" id="roundDate" onchange="pickDate(this.value)"/>
+    </label>
     <div class="input-row">
-      <div style="flex:1; display:flex; align-items:center; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--bg); overflow:hidden;">
-        <span style="padding:0 10px 0 14px; font-size:14px; font-weight:600; color:var(--green); white-space:nowrap; user-select:none;">PT-</span>
-        <input class="search-input" id="searchInput" placeholder="XXXXX..." oninput="doSearch()" autocomplete="off" inputmode="numeric"
-          style="border:none; border-radius:0; padding-left:0; background:transparent; flex:1;"/>
-      </div>
-      <button class="search-btn" onclick="doSearch()">ค้นหา</button>
+      <input class="search-input" id="searchInput" placeholder="ค้นหาในรอบนี้: เลขรหัส หรือชื่อ" oninput="filterRound()" onkeydown="if(event.key==='Enter')openFirst()" autocomplete="off" style="min-width:0;"/>
+      <button class="search-btn" onclick="openFirst()">ค้นหา</button>
     </div>
-    <p class="hint">พิมพ์เลขรหัสออเดอร์ได้เลยค่ะ</p>
   </div>
+  <p class="result-count" id="roundSummary"></p>
   <div id="results"></div>
 </main>
 <div class="toast" id="toast"></div>
@@ -274,11 +291,19 @@ function parseCSV(text) {
   return rows.slice(1).map(l => {
     const v = splitCSV(l), o = {};
     h.forEach((k,i) => o[k] = (v[i]||"").trim());
+    o._saleDate = (v[21]||"").trim(); // คอลัมน์ V = วันที่ขาย (อ้างตามตำแหน่ง ไม่ขึ้นกับชื่อหัวตาราง)
     return o;
   }).filter(r => Object.values(r).some(v => v));
 }
 function mapRow(r) {
+  // ปีของรหัส: ใช้วันที่ขาย (V) ก่อน ถ้าว่างใช้รอบจัดส่ง -> กติกาเดียวกับหน้า Dashboard
+  const sale = parseThaiDate((r._saleDate||"").split(/[ ,]/)[0]);
+  const ship = parseThaiDate(r["รอบจัดส่ง"]);
+  const base = sale || ship;
   return {
+    saleDate:  sale,
+    shipDate:  ship,
+    year:      base ? base.getFullYear() : null,
     tracking:  r["หมายเลขติดตามพัสดุ"]||"",
     name:      r["ชื่อผู้รับ"]||"",
     phone:     r["หมายเลขโทรศัพท์ผู้รับ"]||"",
@@ -287,6 +312,33 @@ function mapRow(r) {
     courier:   r["SPX"]||"SPX",
     orderCode: r["รหัสออเดอร์"]||"",
   };
+}
+
+// ════════ แยกออเดอร์ตามปี (รหัสเริ่ม PT-00001 ใหม่ทุกปี เลขจึงซ้ำข้ามปีได้) ════════
+const cardOrders = {}; // เลขการ์ด -> ออเดอร์ (เลขไม่ซ้ำแม้สลับรอบ กันรูปไปโผล่ผิดการ์ด)
+function yearLabel(y) { return y ? "ปี "+(y+543) : "ไม่ทราบปี"; }
+function otherYears(r) {
+  return [...new Set(DB.filter(x => x.orderCode === r.orderCode && x.year && x.year !== r.year).map(x => x.year))].sort((a,b) => b-a);
+}
+// รูปนี้ถูกอัพก่อนออเดอร์นี้เกิดไหม (= รูปค้างจากออเดอร์ปีก่อนที่รหัสเดียวกัน)
+function isLeftover(r, createdAt) {
+  if (!r.year || !otherYears(r).some(y => y < r.year)) return false;
+  const start = r.saleDate ? r.saleDate.getTime() : r.shipDate.getTime() - 60*86400000;
+  return createdAt.getTime() < start;
+}
+async function updateYearNote(i) {
+  const r = cardOrders[i], el = document.getElementById("yearNote_"+i);
+  if (!r || !el) return;
+  const others = otherYears(r);
+  if (!r.year || !others.length) { el.textContent = ""; return; }
+  const newer = others.filter(y => y > r.year);
+  if (newer.length) {
+    el.textContent = "⚠️ รหัสนี้มีออเดอร์ "+yearLabel(newer[0])+" แล้วด้วย รูปของรหัสเดียวกันเก็บรวมกัน อัพตรงนี้รูปจะไปปนกับออเดอร์ปีใหม่ค่ะ";
+    return;
+  }
+  const old = (await getPhotosWithMeta(r.orderCode)).filter(p => isLeftover(r, p.created_at)).length;
+  if (cardOrders[i] !== r) return;
+  el.textContent = old ? "⚠️ มีรูปค้างของออเดอร์ปีก่อนที่รหัสเดียวกัน "+old+" รูป ลบรูปเก่าออกก่อนส่งลูกค้านะคะ" : "";
 }
 
 async function sbHeaders() {
@@ -432,7 +484,7 @@ async function runDailyCheck() {
   // เช็คจำนวนรูปของแต่ละออเดอร์จาก Storage (orderCode คือ path prefix)
   const results = [];
   for (const r of matched) {
-    const photos = r.orderCode ? await getPhotosWithMeta(r.orderCode) : [];
+    const photos = (r.orderCode ? await getPhotosWithMeta(r.orderCode) : []).filter(p => !isLeftover(r, p.created_at));
     results.push({ row: r, photoCount: photos.length, firstPhotoPath: photos[0] ? photos[0].path : null });
   }
 
@@ -501,33 +553,155 @@ function showToast(msg) {
   setTimeout(() => t.classList.remove("show"), 2500);
 }
 
-async function doSearch() {
-  const q = document.getElementById("searchInput").value.trim();
-  const container = document.getElementById("results");
-  if (!q) { container.innerHTML = ""; return; }
-  const qNum = (q.replace(/\D/g, "") || "").replace(/^0+/, "") || "0";
-  const found = DB.filter(r => {
-    const m = r.orderCode.match(/(\d+)/);
-    if (!m) return false;
-    const codeNum = m[1].replace(/^0+/, "") || "0";
-    return codeNum === qNum;
+// ════════ รายการตามรอบจัดส่ง ════════
+let roundDate = null;   // วันของรอบที่เลือก (null = ออเดอร์ที่ไม่มีวันรอบจัดส่ง)
+let roundCards = [];    // [{uid, r, count}] ของรอบที่แสดงอยู่
+let nextUid = 1;
+
+function esc(t) { return String(t||"").replace(/[&<>"']/g, c => "&#"+c.charCodeAt(0)+";"); }
+function dayKey(d) { return d ? d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0") : ""; }
+function keyToDate(k) { if (!k) return null; const [y,m,d] = k.split("-").map(Number); return new Date(y, m-1, d); }
+function roundLabel(d, withYear) {
+  if (!d) return "ไม่มีวันรอบ";
+  return d.toLocaleDateString("th-TH", withYear ? { day:"numeric", month:"short", year:"numeric" } : { day:"numeric", month:"short" });
+}
+function allRounds() {
+  const m = {};
+  DB.forEach(r => { if (r.shipDate) { const k = dayKey(r.shipDate); m[k] = (m[k]||0)+1; } });
+  return m;
+}
+// รอบเริ่มต้น: วันนี้ -> ไม่มีก็รอบถัดไปที่ใกล้ที่สุด -> ไม่มีอีกก็รอบล่าสุดที่ผ่านมา
+function defaultRound() {
+  const keys = Object.keys(allRounds()).sort(), today = dayKey(new Date());
+  return keyToDate(keys.find(k => k >= today) || keys[keys.length-1] || today);
+}
+function renderChips() {
+  const rounds = allRounds(), keys = Object.keys(rounds).sort(), cur = dayKey(roundDate), today = dayKey(new Date());
+  let at = keys.findIndex(k => k >= (cur||today)); if (at < 0) at = keys.length;
+  const el = document.getElementById("roundChips");
+  el.innerHTML = keys.slice(Math.max(0, at-2), at+4).map(k =>
+    '<button class="round-chip'+(k===cur?' on':'')+'" onclick="pickDate(\''+k+'\')">'+(k===today?'วันนี้ ':'')+roundLabel(keyToDate(k))+' ('+rounds[k]+')</button>').join("");
+  const on = el.querySelector(".on");
+  if (on) el.scrollLeft = on.offsetLeft - el.offsetLeft - 60;
+}
+function pickDate(k) {
+  if (!k) return;
+  document.getElementById("searchInput").value = "";
+  return showRound(keyToDate(k));
+}
+function codeNumber(r) { return parseInt((r.orderCode.match(/\d+/)||["0"])[0], 10); }
+
+async function showRound(date) {
+  roundDate = date;
+  document.getElementById("roundDate").value = dayKey(date);
+  renderChips();
+  const orders = DB.filter(r => date ? isSameDate(r.shipDate, date) : !r.shipDate).sort((a,b) => codeNumber(a)-codeNumber(b));
+  Object.keys(cardOrders).forEach(k => delete cardOrders[k]);
+  const cards = roundCards = orders.map(r => ({ uid: nextUid++, r: r, count: null }));
+  cards.forEach(c => cardOrders[c.uid] = c.r);
+  document.getElementById("results").innerHTML = cards.map(c =>
+    '<details class="order-card" id="card_'+c.uid+'" ontoggle="openCard('+c.uid+')">'+
+      '<summary><div class="daily-order-info"><div class="daily-order-code">'+esc(c.r.orderCode||"(ไม่มีรหัส)")+'</div>'+
+      '<div class="daily-order-name">'+esc(c.r.name||"-")+'</div></div>'+
+      '<span class="daily-order-badge wait" id="badge_'+c.uid+'">กำลังเช็ค...</span></summary>'+
+      '<div class="order-body" id="body_'+c.uid+'"></div>'+
+    '</details>').join("") + '<div id="noMatch"></div>';
+  filterRound();
+  // เช็คจำนวนรูปทีละ 5 ออเดอร์ (ดึงแค่รายชื่อไฟล์ ยังไม่โหลดรูป ประหยัด egress)
+  const queue = cards.slice();
+  await Promise.all(Array.from({ length: 5 }, async () => {
+    while (queue.length && roundCards === cards) await refreshBadge(queue.shift().uid);
+  }));
+}
+
+async function refreshBadge(uid) {
+  const c = roundCards.find(x => x.uid === uid);
+  if (!c) return;
+  const photos = c.r.orderCode ? await getPhotosWithMeta(c.r.orderCode) : [];
+  const badge = document.getElementById("badge_"+uid);
+  if (!badge) return;
+  c.count = photos.filter(p => !isLeftover(c.r, p.created_at)).length;
+  badge.className = "daily-order-badge "+(c.count ? "ok" : "bad");
+  badge.textContent = c.count ? "✅ "+c.count+" รูป" : "⚠️ ยังไม่มีรูป";
+  updateSummary();
+}
+
+function updateSummary() {
+  const checked = roundCards.filter(c => c.count !== null);
+  const done = checked.filter(c => c.count > 0).length;
+  document.getElementById("roundSummary").textContent = !roundCards.length ? "" :
+    "รอบ "+roundLabel(roundDate, true)+" · "+roundCards.length+" ออเดอร์"+
+    (checked.length < roundCards.length ? " · กำลังเช็ครูป..." : " · มีรูปแล้ว "+done+" · ยังไม่มี "+(checked.length-done));
+}
+
+// รูปและช่องอัพโหลดจะโหลดเฉพาะตอนกดเปิดการ์ด
+async function openCard(uid) {
+  const card = document.getElementById("card_"+uid), body = document.getElementById("body_"+uid), r = cardOrders[uid];
+  if (!r || !card || !card.open || body.dataset.ready) return;
+  body.dataset.ready = "1";
+  if (!r.orderCode) { body.innerHTML = '<div class="card-sub">ออเดอร์นี้ยังไม่มีรหัสในชีต ใส่รหัสก่อนถึงจะอัพรูปได้ค่ะ</div>'; return; }
+  body.innerHTML = '<div class="card-sub">กำลังโหลดรูป...</div>';
+  const html = await buildCard(r, uid);
+  if (cardOrders[uid] !== r) return;
+  body.innerHTML = html;
+  attachUpload(r.orderCode, uid);
+  updateYearNote(uid);
+}
+
+// ค้นด้วยเลขรหัส ชื่อ หรือเบอร์โทร (เบอร์ต้องพิมพ์ 6 ตัวขึ้นไป จะได้ไม่ปนกับเลขรหัส)
+function isMatch(r, raw) {
+  const q = raw.trim().toLowerCase().replace(/^pt-?\s*/, "");
+  if (!q) return true;
+  if (/^[\d\s-]+$/.test(q)) {
+    const n = q.replace(/\D/g, "");
+    return r.orderCode.replace(/\D/g, "").includes(n) || (n.length >= 6 && r.phone.replace(/\D/g, "").includes(n));
+  }
+  return r.name.toLowerCase().includes(q);
+}
+
+function filterRound() {
+  const q = document.getElementById("searchInput").value;
+  let shown = 0;
+  roundCards.forEach(c => {
+    const ok = isMatch(c.r, q);
+    document.getElementById("card_"+c.uid).style.display = ok ? "" : "none";
+    if (ok) shown++;
   });
-  if (!found.length) { container.innerHTML = '<div class="empty-state">🔍<br>ไม่พบลูกค้า</div>'; return; }
-  container.innerHTML = '<p class="result-count">กำลังโหลด...</p>';
-  const cards = await Promise.all(found.map((r,i) => buildCard(r,i)));
-  container.innerHTML = '<p class="result-count">พบ '+found.length+' รายการ</p>' + cards.join("");
-  found.forEach((r,i) => attachUpload(r.orderCode, i));
+  updateSummary();
+  const box = document.getElementById("noMatch");
+  if (!box) return;
+  if (shown) { box.innerHTML = ""; return; }
+  if (!q.trim()) { box.innerHTML = '<div class="empty-state">ไม่มีออเดอร์ในรอบ '+roundLabel(roundDate, true)+' ค่ะ</div>'; return; }
+  // ไม่เจอในรอบนี้ -> บอกว่าอยู่รอบไหน ให้กดไปได้ (เฉพาะเลขรหัสตรงเป๊ะ หรือชื่อ, ใหม่สุดก่อน ไม่เกิน 3)
+  const digits = q.trim().replace(/^pt-?\s*/i, "");
+  const elsewhere = DB.filter(r => /^\d{1,5}$/.test(digits) ? codeNumber(r) === parseInt(digits, 10) && r.orderCode : isMatch(r, q))
+    .sort((a,b) => (b.shipDate||0)-(a.shipDate||0)).slice(0, 3);
+  box.innerHTML = '<div class="empty-state">🔍<br>ไม่พบในรอบ '+roundLabel(roundDate, true)+
+    elsewhere.map(r => '<button class="jump-btn" onclick="jumpTo('+DB.indexOf(r)+')">'+esc(r.orderCode)+' '+esc(r.name)+' อยู่รอบ '+roundLabel(r.shipDate, true)+' →</button>').join("")+'</div>';
+}
+
+function jumpTo(idx) {
+  const r = DB[idx];
+  document.getElementById("searchInput").value = "";
+  const p = showRound(r.shipDate);
+  const c = roundCards.find(x => x.r === r);
+  if (c) { const el = document.getElementById("card_"+c.uid); el.open = true; el.scrollIntoView({ block: "center" }); }
+  return p;
+}
+
+// กด Enter / ปุ่มค้นหา: ถ้าเหลือออเดอร์เดียว เปิดการ์ดให้เลย
+function openFirst() {
+  filterRound();
+  const q = document.getElementById("searchInput").value;
+  const hit = q.trim() ? roundCards.filter(c => isMatch(c.r, q)) : [];
+  if (hit.length === 1) document.getElementById("card_"+hit[0].uid).open = true;
 }
 
 async function buildCard(r, i) {
   const photos = await getPhotos(r.orderCode);
-  return '<div class="admin-card">'+
-    '<div class="admin-card-top">'+
-      '<div><div class="card-name">'+r.name+'</div>'+
-      '<div class="card-sub">'+r.phone+(r.province?' · '+r.province:'')+'</div></div>'+
-      '<span class="tracking-chip">'+r.orderCode+'</span>'+
-    '</div>'+
+  return '<div class="card-sub">'+esc(r.phone)+(r.province?' · '+esc(r.province):'')+'<span class="year-chip">'+yearLabel(r.year)+'</span></div>'+
     '<div class="photo-section">'+
+      '<div class="year-note" id="yearNote_'+i+'"></div>'+
       '<div class="photo-label" id="label_'+i+'">📷 รูปสินค้า ('+photos.length+' รูป)</div>'+
       '<div class="photo-grid" id="grid_'+i+'">'+
         photos.map(url => {
@@ -545,8 +719,7 @@ async function buildCard(r, i) {
           '<div class="progress-bar"><div class="progress-fill" id="fill_'+i+'"></div></div>'+
         '</div>'+
       '</label>'+
-    '</div>'+
-  '</div>';
+    '</div>';
 }
 
 function attachUpload(orderCode, i) {
@@ -568,11 +741,11 @@ async function handleFiles(files, orderCode, i) {
   const uploadEl = document.getElementById("uploading_"+i);
   const fillEl = document.getElementById("fill_"+i);
   uploadEl.style.display = "block";
-  let done = 0;
+  let done = 0, failed = 0;
   for (const file of files) {
     try {
       await uploadPhoto(file, orderCode);
-    } catch { showToast("❌ อัพโหลดไม่สำเร็จ ลองใหม่ค่ะ"); }
+    } catch { failed++; }
     done++;
     fillEl.style.width = (done/files.length*100)+"%";
   }
@@ -580,16 +753,19 @@ async function handleFiles(files, orderCode, i) {
   fillEl.style.width = "0";
   await new Promise(r => setTimeout(r, 1000));
   await refreshGrid(orderCode, i);
-  showToast("✅ อัพโหลดสำเร็จ "+done+" รูป");
+  showToast(failed ? "❌ อัพไม่สำเร็จ "+failed+" จาก "+done+" รูป ลองใหม่ค่ะ" : "✅ อัพโหลดสำเร็จ "+done+" รูป");
 }
 
 async function refreshGrid(orderCode, i) {
   const photos = await getPhotos(orderCode);
+  if (!document.getElementById("grid_"+i)) return; // สลับไปรอบอื่นแล้ว
   document.getElementById("grid_"+i).innerHTML = photos.map(url => {
     const fname = url.split("/").pop();
     return '<div class="photo-item"><img src="'+url+'" loading="lazy"><button class="photo-del" onclick="deletePhoto(\''+orderCode+'\',\''+fname+'\','+i+')">✕</button></div>';
   }).join("");
   document.getElementById("label_"+i).textContent = "📷 รูปสินค้า ("+photos.length+" รูป)";
+  updateYearNote(i);
+  refreshBadge(i);
 }
 
 function toggleMenu() { document.getElementById("secretMenu").classList.toggle("show"); }
@@ -728,6 +904,7 @@ async function confirmCleanup() {
 
 async function initPage() {
   await loadSheet();
+  if (DB.length) await showRound(defaultRound());
 }
 initPage();
 </script>
